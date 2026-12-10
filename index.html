@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI ลบพื้นหลัง & เปลี่ยนสีพื้นหลัง Pro Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#121215',
+                            850: '#18181c',
+                            800: '#222228',
+                            700: '#32323b',
+                        },
+                        brand: {
+                            400: '#a78bfa',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ลายตารางหมากรุกสำหรับพื้นหลังโปร่งใส */
+        .checkerboard {
+            background-color: #1e1e24;
+            background-image: 
+                linear-gradient(45deg, #2a2a32 25%, transparent 25%), 
+                linear-gradient(-45deg, #2a2a32 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #2a2a32 75%), 
+                linear-gradient(-45deg, transparent 75%, #2a2a32 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #2e2e36;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #8b5cf6;
+            border: 2px solid #ffffff;
+            margin-top: -5px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            transition: transform 0.1s, background-color 0.15s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+            background: #a78bfa;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #32323b;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b4b57;
+        }
+
+        #canvas-viewport {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="bg-studio-950 text-zinc-100 min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-studio-900/90 backdrop-blur-md border-b border-studio-800 sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <!-- Logo & Title -->
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-brand-600/25 shrink-0">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg text-white leading-tight">AI ลบ & เปลี่ยนพื้นหลัง</h1>
+                        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">PRO EDGE</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 hidden sm:block">ตัดขอบเนียนกริบ ลดแสงฟุ้ง เปลี่ยนพื้นหลังดำสนิท</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2">
+                <button id="btn-new-image" class="hidden items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-zinc-300 bg-studio-800 hover:bg-studio-700 border border-studio-700 rounded-xl transition">
+                    <i data-lucide="image-plus" class="w-4 h-4 text-brand-400"></i>
+                    <span class="hidden sm:inline">เลือกรูปใหม่</span>
+                </button>
+                <button id="btn-download" disabled class="flex items-center gap-2 px-3.5 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-500 disabled:bg-studio-800 disabled:text-zinc-500 disabled:cursor-not-allowed rounded-xl shadow-md shadow-brand-600/20 transition">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>ดาวน์โหลด PNG</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col">
+        
+        <!-- 1. Initial Upload Screen -->
+        <div id="upload-section" class="flex-1 flex flex-col items-center justify-center my-auto py-6">
+            <div id="drop-zone" class="w-full max-w-2xl bg-studio-900 border-2 border-dashed border-studio-700 hover:border-brand-500 rounded-3xl p-8 sm:p-14 text-center cursor-pointer transition-all duration-200 shadow-xl hover:shadow-brand-500/5 group">
+                <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp" class="hidden">
+                
+                <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-brand-500/10 border border-brand-500/20 text-brand-400 flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+                    <i data-lucide="upload-cloud" class="w-10 h-10"></i>
+                </div>
+                
+                <h2 class="text-xl sm:text-2xl font-bold text-white mb-2">อัปโหลดรูปภาพเพื่อลบหรือเปลี่ยนพื้นหลัง</h2>
+                <p class="text-zinc-400 text-sm sm:text-base mb-6 max-w-md mx-auto">
+                    ลากไฟล์รูปภาพมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์ (รองรับ JPG, PNG, WebP) ประมวลผลบนเครื่องของคุณ 100%
+                </p>
+                
+                <button type="button" class="inline-flex items-center gap-2 px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl shadow-lg shadow-brand-600/25 transition">
+                    <i data-lucide="folder-open" class="w-5 h-5"></i>
+                    <span>เลือกรูปภาพจากเครื่อง</span>
+                </button>
+
+                <!-- Sample Images -->
+                <div class="mt-10 pt-6 border-t border-studio-800">
+                    <p class="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-3">หรือทดลองใช้รูปตัวอย่าง</p>
+                    <div class="flex items-center justify-center gap-3">
+                        <button type="button" onclick="loadSampleImage('portrait')" class="group/sample relative w-16 h-16 rounded-xl overflow-hidden border border-studio-700 hover:border-brand-500 transition shadow-sm" title="ตัวอย่างภาพบุคคล">
+                            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" crossorigin="anonymous" alt="Portrait" class="w-full h-full object-cover group-hover/sample:scale-110 transition">
+                        </button>
+                        <button type="button" onclick="loadSampleImage('product')" class="group/sample relative w-16 h-16 rounded-xl overflow-hidden border border-studio-700 hover:border-brand-500 transition shadow-sm" title="ตัวอย่างภาพสินค้า">
+                            <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=200&q=80" crossorigin="anonymous" alt="Sneaker" class="w-full h-full object-cover group-hover/sample:scale-110 transition">
+                        </button>
+                        <button type="button" onclick="loadSampleImage('pet')" class="group/sample relative w-16 h-16 rounded-xl overflow-hidden border border-studio-700 hover:border-brand-500 transition shadow-sm" title="ตัวอย่างภาพสัตว์เลี้ยง">
+                            <img src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=200&q=80" crossorigin="anonymous" alt="Cat" class="w-full h-full object-cover group-hover/sample:scale-110 transition">
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Studio Editor Screen -->
+        <div id="editor-section" class="hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            
+            <!-- Left / Center: Interactive Canvas Viewport (8 Cols on Desktop) -->
+            <div class="lg:col-span-8 flex flex-col bg-studio-900 rounded-3xl border border-studio-800 shadow-2xl overflow-hidden">
+                
+                <!-- Canvas Top Toolbar -->
+                <div class="px-3 sm:px-4 py-2.5 border-b border-studio-800 flex flex-wrap items-center justify-between gap-2 bg-studio-850">
+                    <!-- Undo / Redo / Reset -->
+                    <div class="flex items-center gap-1">
+                        <button id="btn-undo" disabled class="p-2 text-zinc-300 hover:bg-studio-700 disabled:opacity-35 disabled:pointer-events-none rounded-xl transition" title="ย้อนกลับ (Undo)">
+                            <i data-lucide="undo-2" class="w-4 h-4"></i>
+                        </button>
+                        <button id="btn-redo" disabled class="p-2 text-zinc-300 hover:bg-studio-700 disabled:opacity-35 disabled:pointer-events-none rounded-xl transition" title="ทำซ้ำ (Redo)">
+                            <i data-lucide="redo-2" class="w-4 h-4"></i>
+                        </button>
+                        <div class="w-px h-5 bg-studio-700 mx-1"></div>
+                        <button id="btn-reset-ai" class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-white hover:bg-studio-700 rounded-xl transition" title="คืนค่าผลลัพธ์จาก AI เริ่มต้น">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-brand-400"></i>
+                            <span class="hidden sm:inline">คืนค่า AI</span>
+                        </button>
+                    </div>
+
+                    <!-- Zoom Controls -->
+                    <div class="flex items-center gap-1 bg-studio-900 px-2 py-1 rounded-xl border border-studio-800">
+                        <button id="btn-zoom-out" class="p-1 text-zinc-400 hover:text-white hover:bg-studio-800 rounded-lg transition" title="ซูมออก">
+                            <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                        </button>
+                        <span id="zoom-level" class="text-xs font-semibold text-zinc-200 w-11 text-center select-none">100%</span>
+                        <button id="btn-zoom-in" class="p-1 text-zinc-400 hover:text-white hover:bg-studio-800 rounded-lg transition" title="ซูมเข้า">
+                            <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                        </button>
+                        <button id="btn-zoom-reset" class="p-1 text-zinc-400 hover:text-white hover:bg-studio-800 rounded-lg transition" title="พอดีหน้าจอ">
+                            <i data-lucide="maximize" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Mask Overlay & Compare Controls -->
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-toggle-mask" class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-zinc-300 bg-studio-900 hover:bg-studio-800 border border-studio-700 rounded-xl transition" title="แสดงหน้ากากสีแดงเพื่อเช็คส่วนตกค้าง">
+                            <i data-lucide="scan-eye" class="w-4 h-4 text-rose-400"></i>
+                            <span class="hidden md:inline">เช็คขอบแดง</span>
+                        </button>
+
+                        <button id="btn-compare" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-studio-800 hover:bg-studio-700 border border-studio-700 rounded-xl select-none transition active:scale-95">
+                            <i data-lucide="split-square-horizontal" class="w-4 h-4 text-brand-400"></i>
+                            <span>กดค้างดูต้นฉบับ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Canvas Viewport -->
+                <div id="canvas-viewport" class="relative w-full h-[52vh] sm:h-[64vh] bg-studio-950 overflow-hidden flex items-center justify-center select-none">
+                    
+                    <!-- AI Processing Overlay -->
+                    <div id="processing-overlay" class="hidden absolute inset-0 z-30 bg-studio-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+                        <div class="relative w-16 h-16 mb-4">
+                            <div class="absolute inset-0 border-4 border-brand-500/20 rounded-full"></div>
+                            <div class="absolute inset-0 border-4 border-transparent border-t-brand-500 rounded-full animate-spin"></div>
+                            <i data-lucide="sparkles" class="w-6 h-6 text-brand-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></i>
+                        </div>
+                        <h3 id="status-title" class="text-base sm:text-lg font-bold text-white mb-1">กำลังวิเคราะห์และตัดขอบด้วย AI ความละเอียดสูง...</h3>
+                        <p id="status-desc" class="text-xs sm:text-sm text-zinc-400 max-w-sm mb-4">กำลังแยกตัวแบบออกจากพื้นหลังและลดเงาตกค้าง</p>
+                        <div class="w-64 h-2 bg-studio-800 rounded-full overflow-hidden">
+                            <div id="progress-bar" class="h-full bg-gradient-to-r from-brand-600 to-indigo-500 rounded-full transition-all duration-300 w-1/4"></div>
+                        </div>
+                        <span id="progress-text" class="text-xs font-medium text-brand-400 mt-2">กำลังเตรียมโมเดล AI...</span>
+                    </div>
+
+                    <!-- Zoom & Pan Layer -->
+                    <div id="canvas-transform-layer" class="relative transition-transform duration-75 ease-out flex items-center justify-center shadow-2xl">
+                        <!-- Final Composite Canvas -->
+                        <canvas id="display-canvas" class="checkerboard block"></canvas>
+                        <!-- Mask Inspection Red Overlay Canvas -->
+                        <canvas id="mask-overlay-canvas" class="hidden absolute inset-0 pointer-events-none opacity-60"></canvas>
+                        <!-- Original Image Overlay (Hold to Compare) -->
+                        <canvas id="original-canvas" class="hidden absolute inset-0 pointer-events-none"></canvas>
+                    </div>
+
+                    <!-- Live Brush Cursor Ring -->
+                    <div id="brush-cursor" class="hidden pointer-events-none fixed rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.8)] bg-brand-500/25 -translate-x-1/2 -translate-y-1/2 z-30"></div>
+                </div>
+
+                <!-- Bottom Helper Status Bar -->
+                <div class="px-4 py-2.5 bg-studio-850 border-t border-studio-800 flex items-center justify-between text-xs text-zinc-400">
+                    <span id="helper-text" class="flex items-center gap-1.5 truncate">
+                        <i data-lucide="info" class="w-3.5 h-3.5 text-brand-400 shrink-0"></i>
+                        <span>เคล็ดลับ: หากยังมีเงาพื้นหลังติดอยู่ ให้ใช้ "ลบตามกลุ่มสี" คลิกบริเวณที่ต้องการลบ หรือปรับแถบ "ตัดส่วนโปร่งใสตกค้าง"</span>
+                    </span>
+                    <span id="image-dimensions" class="font-mono text-zinc-500 shrink-0 ml-2">0 × 0 px</span>
+                </div>
+            </div>
+
+            <!-- Right / Bottom: Pro Controls Panel (4 Cols on Desktop) -->
+            <div class="lg:col-span-4 flex flex-col gap-4 max-h-none lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto pr-0 lg:pr-1">
+                
+                <!-- Section 1: Background Color Selection -->
+                <div class="bg-studio-900 rounded-3xl border border-studio-800 p-4 sm:p-5 shadow-lg">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h3 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                            <i data-lucide="palette" class="w-4 h-4 text-brand-400"></i>
+                            <span>1. เลือกสีพื้นหลัง</span>
+                        </h3>
+                        <span id="current-bg-label" class="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-studio-800 text-brand-400 border border-studio-700">สีดำสนิท</span>
+                    </div>
+
+                    <!-- Main Swatches -->
+                    <div class="grid grid-cols-5 gap-2.5 mb-3">
+                        <!-- Pure Black (Default for easy inspection of halos & user request) -->
+                        <button type="button" data-bg="#000000" data-label="สีดำสนิท" class="bg-swatch active relative aspect-square rounded-2xl bg-black border-2 border-brand-500 ring-2 ring-brand-500/30 overflow-hidden transition transform hover:scale-105" title="สีดำสนิท (#000000)">
+                            <span class="absolute bottom-1 inset-x-0 text-[9px] font-bold text-white/80 text-center">ดำสนิท</span>
+                        </button>
+
+                        <!-- Transparent -->
+                        <button type="button" data-bg="transparent" data-label="โปร่งใส (PNG)" class="bg-swatch relative aspect-square rounded-2xl checkerboard border-2 border-studio-700 overflow-hidden transition transform hover:scale-105" title="โปร่งใส (Transparent PNG)">
+                            <span class="absolute bottom-1 inset-x-0 text-[9px] font-bold text-white bg-black/60 py-0.5 text-center">โปร่งใส</span>
+                        </button>
+                        
+                        <!-- Pure White -->
+                        <button type="button" data-bg="#FFFFFF" data-label="สีขาว" class="bg-swatch relative aspect-square rounded-2xl bg-white border-2 border-studio-700 overflow-hidden transition transform hover:scale-105" title="สีขาว (#FFFFFF)">
+                            <span class="absolute bottom-1 inset-x-0 text-[9px] font-bold text-zinc-800 text-center">ขาว</span>
+                        </button>
+
+                        <!-- Studio Dark Gray -->
+                        <button type="button" data-bg="#18181b" data-label="เทาสตูดิโอ" class="bg-swatch relative aspect-square rounded-2xl bg-zinc-900 border-2 border-studio-700 overflow-hidden transition transform hover:scale-105" title="เทาสตูดิโอ (#18181B)">
+                            <span class="absolute bottom-1 inset-x-0 text-[9px] font-bold text-zinc-300 text-center">เทาเข้ม</span>
+                        </button>
+
+                        <!-- Custom Color Picker -->
+                        <label class="relative aspect-square rounded-2xl border-2 border-dashed border-studio-600 hover:border-brand-400 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition transform hover:scale-105 bg-gradient-to-tr from-rose-500 via-fuchsia-500 to-indigo-500" title="เลือกสีอิสระ">
+                            <input type="color" id="custom-color-picker" value="#1e3a8a" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                            <i data-lucide="pipette" class="w-4 h-4 text-white drop-shadow"></i>
+                            <span class="text-[9px] font-bold text-white mt-0.5 drop-shadow">เลือกสี</span>
+                        </label>
+                    </div>
+
+                    <!-- Quick Color Accent Row -->
+                    <div class="grid grid-cols-6 gap-2">
+                        <button type="button" data-bg="#0f172a" data-label="กรมท่าเข้ม" class="bg-swatch h-7 rounded-xl bg-slate-900 border border-studio-700 hover:scale-105 transition" title="กรมท่าเข้ม"></button>
+                        <button type="button" data-bg="#dc2626" data-label="สีแดง" class="bg-swatch h-7 rounded-xl bg-red-600 border border-black/20 hover:scale-105 transition" title="สีแดง"></button>
+                        <button type="button" data-bg="#2563eb" data-label="สีน้ำเงิน" class="bg-swatch h-7 rounded-xl bg-blue-600 border border-black/20 hover:scale-105 transition" title="สีน้ำเงิน"></button>
+                        <button type="button" data-bg="#00b140" data-label="เขียวฉาก (Chroma)" class="bg-swatch h-7 rounded-xl bg-[#00b140] border border-black/20 hover:scale-105 transition" title="เขียวฉาก"></button>
+                        <button type="button" data-bg="#eab308" data-label="สีเหลือง" class="bg-swatch h-7 rounded-xl bg-yellow-500 border border-black/20 hover:scale-105 transition" title="สีเหลือง"></button>
+                        <button type="button" data-bg="#f43f5e" data-label="สีชมพู" class="bg-swatch h-7 rounded-xl bg-rose-500 border border-black/20 hover:scale-105 transition" title="สีชมพู"></button>
+                    </div>
+                </div>
+
+                <!-- Section 2: Automatic Edge & Ghosting Refinement (Real-time Post-Processing) -->
+                <div class="bg-studio-900 rounded-3xl border border-studio-800 p-4 sm:p-5 shadow-lg">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h3 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-brand-400"></i>
+                            <span>2. ปรับความเนียนขอบอัตโนมัติ</span>
+                        </h3>
+                        <button type="button" id="btn-reset-refine" class="text-[11px] text-zinc-400 hover:text-brand-400 underline transition">ค่าเริ่มต้น</button>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        <!-- Slider 1: Alpha Threshold / Ghost Removal -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-zinc-300 font-medium" title="ตัดเงาจางๆ หรือวัตถุพื้นหลังที่ติดมาแบบกึ่งโปร่งใสออก">ตัดเงา/ส่วนโปร่งใสตกค้าง</span>
+                                <span id="val-cutoff" class="text-brand-400 font-semibold font-mono">35%</span>
+                            </div>
+                            <input type="range" id="slider-cutoff" min="0" max="85" value="35" class="w-full">
+                        </div>
+
+                        <!-- Slider 2: Edge Shrink / Erosion -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-zinc-300 font-medium" title="หดขอบเข้าด้านในเพื่อตัดขอบขาวหรือแสงฟุ้งรอบตัวแบบ">หดขอบเข้า (ตัดขอบขาว)</span>
+                                <span id="val-shrink" class="text-brand-400 font-semibold font-mono">1.0 px</span>
+                            </div>
+                            <input type="range" id="slider-shrink" min="0" max="5" step="0.5" value="1.0" class="w-full">
+                        </div>
+
+                        <!-- Slider 3: Edge Feather / Smooth -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-zinc-300 font-medium" title="เกลี่ยขอบให้ดูนุ่มนวลกลมกลืน ไม่เป็นรอยหยัก">ความนุ่มนวลของขอบ</span>
+                                <span id="val-feather" class="text-brand-400 font-semibold font-mono">1.0 px</span>
+                            </div>
+                            <input type="range" id="slider-feather" min="0" max="4" step="0.5" value="1.0" class="w-full">
+                        </div>
+
+                        <!-- Toggle: Color Decontamination (Spill Suppression) -->
+                        <div class="pt-1 flex items-center justify-between">
+                            <div>
+                                <span class="text-xs font-medium text-zinc-200 block">ดูดซับสีพื้นหลังเดิมที่ติดขอบ</span>
+                                <span class="text-[11px] text-zinc-500">ลดแสงเรืองสีขาวรอบเส้นผมและเสื้อผ้า</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="toggle-decontaminate" checked class="sr-only peer">
+                                <div class="w-10 h-5 bg-studio-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Precision Touch-Up Tools -->
+                <div class="bg-studio-900 rounded-3xl border border-studio-800 p-4 sm:p-5 shadow-lg">
+                    <h3 class="font-bold text-sm sm:text-base text-white flex items-center gap-2 mb-3.5">
+                        <i data-lucide="wand-2" class="w-4 h-4 text-brand-400"></i>
+                        <span>3. เครื่องมือเก็บรายละเอียด</span>
+                    </h3>
+
+                    <!-- 4-Tool Grid -->
+                    <div class="grid grid-cols-4 gap-1.5 p-1 bg-studio-950 rounded-2xl border border-studio-800 mb-3.5">
+                        <button type="button" data-tool="pan" class="tool-btn active flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold bg-studio-800 text-brand-400 shadow-sm transition">
+                            <i data-lucide="hand" class="w-4 h-4 mb-1"></i>
+                            <span>เลื่อนภาพ</span>
+                        </button>
+                        <button type="button" data-tool="magic" class="tool-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold text-zinc-400 hover:text-white transition">
+                            <i data-lucide="sparkles" class="w-4 h-4 mb-1"></i>
+                            <span>ลบตามสี</span>
+                        </button>
+                        <button type="button" data-tool="erase" class="tool-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold text-zinc-400 hover:text-white transition">
+                            <i data-lucide="eraser" class="w-4 h-4 mb-1"></i>
+                            <span>ยางลบ</span>
+                        </button>
+                        <button type="button" data-tool="restore" class="tool-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-[11px] font-semibold text-zinc-400 hover:text-white transition">
+                            <i data-lucide="brush" class="w-4 h-4 mb-1"></i>
+                            <span>กู้คืนภาพ</span>
+                        </button>
+                    </div>
+
+                    <!-- Dynamic Tool Settings: Magic Eraser Tolerance -->
+                    <div id="magic-settings" class="hidden space-y-2.5 pt-2 border-t border-studio-800">
+                        <p class="text-[11px] text-zinc-400">คลิกบริเวณพื้นหลังหรือเงาที่หลงเหลืออยู่เพื่อลบออกทั้งกลุ่มสี</p>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-zinc-300 font-medium">ความไวในการจับกลุ่มสี (Tolerance)</span>
+                                <span id="magic-tol-val" class="text-brand-400 font-semibold font-mono">32</span>
+                            </div>
+                            <input type="range" id="magic-tolerance" min="5" max="90" value="32" class="w-full">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer pt-1">
+                            <input type="checkbox" id="magic-contiguous" checked class="rounded bg-studio-800 border-studio-600 text-brand-600 focus:ring-brand-500">
+                            <span>ลบเฉพาะพื้นที่ที่เชื่อมต่อกัน (Contiguous)</span>
+                        </label>
+                    </div>
+
+                    <!-- Dynamic Tool Settings: Brush Size & Softness -->
+                    <div id="brush-settings" class="hidden space-y-3 pt-2 border-t border-studio-800">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-zinc-300 font-medium">ขนาดหัวแปรง</span>
+                                <span id="brush-size-val" class="text-brand-400 font-semibold font-mono">35 px</span>
+                            </div>
+                            <input type="range" id="brush-size" min="5" max="180" value="35" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-zinc-300 font-medium">ความฟุ้งของขอบแปรง</span>
+                                <span id="brush-softness-val" class="text-brand-400 font-semibold font-mono">30%</span>
+                            </div>
+                            <input type="range" id="brush-softness" min="0" max="100" value="30" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Core Application & Image Matting Engine -->
+    <script type="module">
+        lucide.createIcons();
+
+        // --- Application State ---
+        const state = {
+            originalImage: null,
+            width: 0,
+            height: 0,
+            bgColor: '#000000',        // Default to pure black so edge halos are immediately visible & solved
+            tool: 'pan',               // 'pan' | 'magic' | 'erase' | 'restore'
+            brushSize: 35,
+            brushSoftness: 30,
+            magicTolerance: 32,
+            magicContiguous: true,
+            showMaskOverlay: false,
+            // Edge refinement parameters
+            cutoff: 35,                // 0 - 85 (%) removes faint background ghosts
+            shrink: 1.0,               // 0 - 5 (px) erodes white halo edges
+            feather: 1.0,              // 0 - 4 (px) smooths alpha transitions
+            decontaminate: true,       // suppresses bright background color bleed on edges
+            // Viewport transforms
+            zoom: 1,
+            panX: 0,
+            panY: 0,
+            isDragging: false,
+            lastX: 0,
+            lastY: 0,
+            // Mask buffers & History
+            aiBaseMask: null,          // Uint8ClampedArray (width * height) raw AI alpha
+            workingMask: null,         // Uint8ClampedArray (width * height) after manual brush/magic edits
+            history: [],               // Stack of Uint8ClampedArray snapshots of workingMask
+            historyIndex: -1,
+            aiLibrary: null
+        };
+
+        // --- Canvases ---
+        const displayCanvas = document.getElementById('display-canvas');
+        const displayCtx = displayCanvas.getContext('2d', { willReadFrequently: true });
+
+        const maskOverlayCanvas = document.getElementById('mask-overlay-canvas');
+        const maskOverlayCtx = maskOverlayCanvas.getContext('2d');
+
+        const originalCanvas = document.getElementById('original-canvas');
+        const originalCtx = originalCanvas.getContext('2d');
+
+        // Offscreen source image data
+        const sourceCanvas = document.createElement('canvas');
+        const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+        let sourceImageData = null;
+
+        // Offscreen refined cutout canvas (for fast compositing & PNG export)
+        const cutoutCanvas = document.createElement('canvas');
+        const cutoutCtx = cutoutCanvas.getContext('2d');
+
+        // --- UI References ---
+        const uploadSection = document.getElementById('upload-section');
+        const editorSection = document.getElementById('editor-section');
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const btnNewImage = document.getElementById('btn-new-image');
+        const btnDownload = document.getElementById('btn-download');
+
+        const processingOverlay = document.getElementById('processing-overlay');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        const canvasViewport = document.getElementById('canvas-viewport');
+        const transformLayer = document.getElementById('canvas-transform-layer');
+        const brushCursor = document.getElementById('brush-cursor');
+        const zoomLevelText = document.getElementById('zoom-level');
+        const imageDimensionsText = document.getElementById('image-dimensions');
+
+        // --- Toast Notification ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-studio-800 border border-studio-700 text-zinc-100',
+                success: 'bg-emerald-600/95 text-white',
+                warning: 'bg-amber-600/95 text-white',
+                error: 'bg-rose-600/95 text-white'
+            };
+            toast.className = `${colors[type]} px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-4 opacity-0 backdrop-blur-md`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // --- Load High-Accuracy AI Segmentation Library ---
+        async function getAiRemover() {
+            if (state.aiLibrary) return state.aiLibrary;
+            try {
+                const module = await import('https://esm.sh/@imgly/background-removal@1.5.5');
+                state.aiLibrary = module.removeBackground || module.default;
+                return state.aiLibrary;
+            } catch (err) {
+                console.warn('Primary CDN failed, trying backup CDN...', err);
+                try {
+                    const backup = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');
+                    state.aiLibrary = backup.removeBackground || backup.default;
+                    return state.aiLibrary;
+                } catch (e2) {
+                    console.warn('All AI CDNs unavailable, falling back to smart edge-aware segmentation.');
+                    return null;
+                }
+            }
+        }
+
+        // --- Smart Fallback Segmentation (Multi-Corner Color + Edge-Aware Flood Fill) ---
+        function computeFallbackAlphaMask(imgData) {
+            const w = imgData.width;
+            const h = imgData.height;
+            const data = imgData.data;
+            const alphaMask = new Uint8ClampedArray(w * h);
+            alphaMask.fill(255);
+
+            // Sample border points to estimate background palette
+            const samples = [];
+            const stepX = Math.max(1, Math.floor(w / 16));
+            const stepY = Math.max(1, Math.floor(h / 16));
+            for (let x = 0; x < w; x += stepX) {
+                samples.push(x * 4);
+                samples.push(((h - 1) * w + x) * 4);
+            }
+            for (let y = 0; y < h; y += stepY) {
+                samples.push((y * w) * 4);
+                samples.push((y * w + (w - 1)) * 4);
+            }
+
+            const visited = new Uint8Array(w * h);
+            const queue = new Int32Array(w * h);
+            let head = 0, tail = 0;
+
+            // Seed from image borders
+            for (let x = 0; x < w; x++) {
+                queue[tail++] = x;
+                visited[x] = 1;
+                const b = (h - 1) * w + x;
+                queue[tail++] = b;
+                visited[b] = 1;
+            }
+            for (let y = 1; y < h - 1; y++) {
+                const l = y * w;
+                queue[tail++] = l;
+                visited[l] = 1;
+                const r = y * w + (w - 1);
+                queue[tail++] = r;
+                visited[r] = 1;
+            }
+
+            const tol = 46;
+            const feather = 18;
+
+            while (head < tail) {
+                const pos = queue[head++];
+                const idx = pos * 4;
+                const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+
+                // Find minimum color distance to border background samples
+                let minDist = 999;
+                for (let s = 0; s < samples.length; s++) {
+                    const sIdx = samples[s];
+                    const dr = r - data[sIdx];
+                    const dg = g - data[sIdx + 1];
+                    const db = b - data[sIdx + 2];
+                    const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+                    if (dist < minDist) minDist = dist;
+                    if (minDist < 12) break;
+                }
+
+                if (minDist < tol + feather) {
+                    if (minDist <= tol) {
+                        alphaMask[pos] = 0;
+                    } else {
+                        alphaMask[pos] = Math.round(((minDist - tol) / feather) * 255);
+                    }
+
+                    const x = pos % w;
+                    const y = (pos - x) / w;
+                    if (x > 0 && !visited[pos - 1]) { visited[pos - 1] = 1; queue[tail++] = pos - 1; }
+                    if (x < w - 1 && !visited[pos + 1]) { visited[pos + 1] = 1; queue[tail++] = pos + 1; }
+                    if (y > 0 && !visited[pos - w]) { visited[pos - w] = 1; queue[tail++] = pos - w; }
+                    if (y < h - 1 && !visited[pos + w]) { visited[pos + w] = 1; queue[tail++] = pos + w; }
+                }
+            }
+            return alphaMask;
+        }
+
+        // --- File Upload & Sample Loading ---
+        function handleFile(file) {
+            if (!file) return;
+            const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            if (!validTypes.includes(file.type)) {
+                showToast('กรุณาเลือกไฟล์รูปภาพ JPG, PNG หรือ WebP เท่านั้น', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => loadImageFromUrl(e.target.result);
+            reader.readAsDataURL(file);
+        }
+
+        window.loadSampleImage = function(type) {
+            const urls = {
+                portrait: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=85',
+                product: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85',
+                pet: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=1000&q=85'
+            };
+            loadImageFromUrl(urls[type]);
+        };
+
+        function loadImageFromUrl(url) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = async () => {
+                // Keep high resolution up to 1800px for crisp details
+                const maxDim = 1800;
+                let w = img.naturalWidth;
+                let h = img.naturalHeight;
+                if (w > maxDim || h > maxDim) {
+                    const ratio = Math.min(maxDim / w, maxDim / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+
+                state.originalImage = img;
+                state.width = w;
+                state.height = h;
+                state.history = [];
+                state.historyIndex = -1;
+
+                [displayCanvas, maskOverlayCanvas, originalCanvas, sourceCanvas, cutoutCanvas].forEach(c => {
+                    c.width = w;
+                    c.height = h;
+                });
+
+                sourceCtx.drawImage(img, 0, 0, w, h);
+                originalCtx.drawImage(img, 0, 0, w, h);
+                sourceImageData = sourceCtx.getImageData(0, 0, w, h);
+
+                imageDimensionsText.textContent = `${w} × ${h} px`;
+
+                uploadSection.classList.add('hidden');
+                editorSection.classList.remove('hidden');
+                btnNewImage.classList.remove('hidden');
+                btnNewImage.classList.add('flex');
+                btnDownload.disabled = false;
+
+                resetZoomAndPan();
+                await runAiSegmentation();
+            };
+            img.onerror = () => showToast('ไม่สามารถโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้ง', 'error');
+            img.src = url;
+        }
+
+        // --- Execute AI Segmentation & Extract Alpha Mask ---
+        async function runAiSegmentation() {
+            processingOverlay.classList.remove('hidden');
+            progressBar.style.width = '15%';
+            progressText.textContent = 'กำลังโหลดโมเดล AI ความละเอียดสูง...';
+
+            const w = state.width;
+            const h = state.height;
+            const extractedMask = new Uint8ClampedArray(w * h);
+
+            try {
+                const removeBgFn = await getAiRemover();
+                if (!removeBgFn) throw new Error('AI CDN unreachable');
+
+                const blob = await new Promise(resolve => sourceCanvas.toBlob(resolve, 'image/png'));
+
+                // Use high-precision 'isnet_fp16' model for superior hair & object boundary separation
+                const resultBlob = await removeBgFn(blob, {
+                    model: 'isnet_fp16',
+                    output: { format: 'image/png', quality: 1 },
+                    progress: (key, current, total) => {
+                        if (total > 0) {
+                            const pct = Math.min(95, Math.max(20, Math.round((current / total) * 100)));
+                            progressBar.style.width = `${pct}%`;
+                            progressText.textContent = `กำลังวิเคราะห์แยกวัตถุ (${pct}%)...`;
+                        }
+                    }
+                });
+
+                const resultUrl = URL.createObjectURL(resultBlob);
+                const resultImg = new Image();
+                await new Promise((resolve, reject) => {
+                    resultImg.onload = resolve;
+                    resultImg.onerror = reject;
+                    resultImg.src = resultUrl;
+                });
+
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = w;
+                tempCanvas.height = h;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.drawImage(resultImg, 0, 0, w, h);
+                URL.revokeObjectURL(resultUrl);
+
+                const aiData = tempCtx.getImageData(0, 0, w, h).data;
+                for (let i = 0; i < w * h; i++) {
+                    extractedMask[i] = aiData[i * 4 + 3];
+                }
+
+                progressBar.style.width = '100%';
+                progressText.textContent = 'ประมวลผลขอบภาพสำเร็จ!';
+                showToast('ลบพื้นหลังด้วย AI และปรับแต่งขอบเรียบร้อย!', 'success');
+            } catch (err) {
+                console.warn('Using smart fallback engine:', err);
+                progressBar.style.width = '75%';
+                progressText.textContent = 'กำลังประมวลผลด้วยระบบแยกสีอัจฉริยะ...';
+                await new Promise(r => setTimeout(r, 100));
+                const fallbackMask = computeFallbackAlphaMask(sourceImageData);
+                extractedMask.set(fallbackMask);
+                showToast('ประมวลผลสำเร็จ (ใช้เครื่องมือ "ลบตามสี" คลิกเก็บส่วนเกินได้)', 'info');
+            } finally {
+                state.aiBaseMask = new Uint8ClampedArray(extractedMask);
+                state.workingMask = new Uint8ClampedArray(extractedMask);
+                saveHistoryState();
+                processAndRenderPipeline();
+                setTimeout(() => processingOverlay.classList.add('hidden'), 250);
+            }
+        }
+
+        // =========================================================================
+        // CORE EDGE MATTING & REFINEMENT PIPELINE (Solves Ghosting & White Halos)
+        // =========================================================================
+        function processAndRenderPipeline() {
+            if (!state.workingMask || !sourceImageData) return;
+
+            const w = state.width;
+            const h = state.height;
+            const len = w * h;
+
+            // Step 1: Alpha Threshold Cutoff & Contrast Crush (Eliminates faint background ghosts!)
+            // Maps [lowCut .. highCut] -> [0 .. 255]
+            const refinedAlpha = new Uint8ClampedArray(len);
+            const lowCut = Math.round((state.cutoff / 100) * 235); // e.g. 35% -> alpha < 82 becomes 0
+            const highCut = Math.min(255, lowCut + 45);
+            const span = Math.max(1, highCut - lowCut);
+
+            for (let i = 0; i < len; i++) {
+                const a = state.workingMask[i];
+                if (a <= lowCut) {
+                    refinedAlpha[i] = 0;
+                } else if (a >= highCut) {
+                    refinedAlpha[i] = 255;
+                } else {
+                    refinedAlpha[i] = Math.round(((a - lowCut) / span) * 255);
+                }
+            }
+
+            // Step 2: Morphological Edge Erosion / Shrink (Slices off bright white background halos)
+            let currentAlpha = refinedAlpha;
+            const shrinkSteps = Math.floor(state.shrink);
+            const subPixelShrink = state.shrink - shrinkSteps;
+
+            for (let s = 0; s < shrinkSteps; s++) {
+                const eroded = new Uint8ClampedArray(len);
+                for (let y = 1; y < h - 1; y++) {
+                    const row = y * w;
+                    for (let x = 1; x < w - 1; x++) {
+                        const idx = row + x;
+                        if (currentAlpha[idx] === 0) continue;
+                        // 4-neighbor minimum erosion
+                        const m = Math.min(
+                            currentAlpha[idx],
+                            currentAlpha[idx - 1],
+                            currentAlpha[idx + 1],
+                            currentAlpha[idx - w],
+                            currentAlpha[idx + w]
+                        );
+                        eroded[idx] = m;
+                    }
+                }
+                currentAlpha = eroded;
+            }
+
+            if (subPixelShrink > 0) {
+                const eroded = new Uint8ClampedArray(len);
+                for (let y = 1; y < h - 1; y++) {
+                    const row = y * w;
+                    for (let x = 1; x < w - 1; x++) {
+                        const idx = row + x;
+                        const c = currentAlpha[idx];
+                        if (c === 0) continue;
+                        const minN = Math.min(
+                            currentAlpha[idx - 1],
+                            currentAlpha[idx + 1],
+                            currentAlpha[idx - w],
+                            currentAlpha[idx + w]
+                        );
+                        eroded[idx] = Math.round(c * (1 - subPixelShrink) + minN * subPixelShrink);
+                    }
+                }
+                currentAlpha = eroded;
+            }
+
+            // Step 3: Separable Box Blur for Smooth Edge Feathering
+            if (state.feather > 0) {
+                const radius = Math.max(1, Math.round(state.feather));
+                const temp = new Uint8ClampedArray(len);
+                const blurred = new Uint8ClampedArray(len);
+                const div = radius * 2 + 1;
+
+                // Horizontal pass
+                for (let y = 0; y < h; y++) {
+                    const row = y * w;
+                    for (let x = 0; x < w; x++) {
+                        let sum = 0;
+                        for (let k = -radius; k <= radius; k++) {
+                            const sx = Math.min(w - 1, Math.max(0, x + k));
+                            sum += currentAlpha[row + sx];
+                        }
+                        temp[row + x] = Math.round(sum / div);
+                    }
+                }
+                // Vertical pass
+                for (let x = 0; x < w; x++) {
+                    for (let y = 0; y < h; y++) {
+                        let sum = 0;
+                        for (let k = -radius; k <= radius; k++) {
+                            const sy = Math.min(h - 1, Math.max(0, y + k));
+                            sum += temp[sy * w + x];
+                        }
+                        blurred[y * w + x] = Math.round(sum / div);
+                    }
+                }
+                currentAlpha = blurred;
+            }
+
+            // Step 4: Color Decontamination / Spill Suppression & Final Cutout Assembly
+            const srcData = sourceImageData.data;
+            const outImgData = cutoutCtx.createImageData(w, h);
+            const outData = outImgData.data;
+            const decontam = state.decontaminate;
+
+            for (let y = 0; y < h; y++) {
+                const row = y * w;
+                for (let x = 0; x < w; x++) {
+                    const pos = row + x;
+                    const idx = pos * 4;
+                    const alpha = currentAlpha[pos];
+
+                    if (alpha === 0) {
+                        outData[idx + 3] = 0;
+                        continue;
+                    }
+
+                    let r = srcData[idx];
+                    let g = srcData[idx + 1];
+                    let b = srcData[idx + 2];
+
+                    // If pixel is semi-transparent edge (1..245) and decontamination is ON:
+                    // Pull RGB color from nearby solid interior foreground pixels so white background bleed disappears!
+                    if (decontam && alpha < 245 && x >= 2 && x < w - 2 && y >= 2 && y < h - 2) {
+                        let sumR = 0, sumG = 0, sumB = 0, weightSum = 0;
+                        for (let dy = -2; dy <= 2; dy += 2) {
+                            for (let dx = -2; dx <= 2; dx += 2) {
+                                const nPos = (y + dy) * w + (x + dx);
+                                const nAlpha = currentAlpha[nPos];
+                                if (nAlpha > 235) {
+                                    const nIdx = nPos * 4;
+                                    sumR += srcData[nIdx];
+                                    sumG += srcData[nIdx + 1];
+                                    sumB += srcData[nIdx + 2];
+                                    weightSum++;
+                                }
+                            }
+                        }
+                        if (weightSum > 0) {
+                            const blend = 1 - (alpha / 255);
+                            r = Math.round(r * (1 - blend) + (sumR / weightSum) * blend);
+                            g = Math.round(g * (1 - blend) + (sumG / weightSum) * blend);
+                            b = Math.round(b * (1 - blend) + (sumB / weightSum) * blend);
+                        }
+                    }
+
+                    outData[idx] = r;
+                    outData[idx + 1] = g;
+                    outData[idx + 2] = b;
+                    outData[idx + 3] = alpha;
+                }
+            }
+
+            cutoutCtx.putImageData(outImgData, 0, 0);
+
+            // Update Red Mask Overlay if active
+            if (state.showMaskOverlay) {
+                renderRedMaskOverlay(currentAlpha);
+            }
+
+            // Render onto final display canvas with chosen background
+            renderComposite();
+        }
+
+        function renderComposite() {
+            const w = state.width;
+            const h = state.height;
+            displayCtx.clearRect(0, 0, w, h);
+
+            if (state.bgColor !== 'transparent') {
+                displayCtx.fillStyle = state.bgColor;
+                displayCtx.fillRect(0, 0, w, h);
+            }
+            displayCtx.drawImage(cutoutCanvas, 0, 0);
+        }
+
+        function renderRedMaskOverlay(alphaArray) {
+            const w = state.width;
+            const h = state.height;
+            const overlayImg = maskOverlayCtx.createImageData(w, h);
+            const d = overlayImg.data;
+            for (let i = 0; i < w * h; i++) {
+                const a = alphaArray[i];
+                if (a > 0) {
+                    const idx = i * 4;
+                    d[idx] = 244;     // Rose/Red tint
+                    d[idx + 1] = 63;
+                    d[idx + 2] = 94;
+                    d[idx + 3] = Math.max(80, a);
+                }
+            }
+            maskOverlayCtx.putImageData(overlayImg, 0, 0);
+        }
+
+        // --- Magic Eraser (Smart Color Region Remover) ---
+        function runMagicEraserAt(startX, startY) {
+            const w = state.width;
+            const h = state.height;
+            const sx = Math.floor(startX);
+            const sy = Math.floor(startY);
+            if (sx < 0 || sx >= w || sy < 0 || sy >= h) return;
+
+            const startPos = sy * w + sx;
+            // Only erase visible areas
+            if (state.workingMask[startPos] === 0) return;
+
+            const srcData = sourceImageData.data;
+            const targetIdx = startPos * 4;
+            const tR = srcData[targetIdx];
+            const tG = srcData[targetIdx + 1];
+            const tB = srcData[targetIdx + 2];
+
+            const tol = state.magicTolerance * 1.4; // Scaled Euclidean RGB tolerance
+            const feather = 12;
+
+            if (state.magicContiguous) {
+                // BFS Contiguous Flood Fill on visible mask
+                const visited = new Uint8Array(w * h);
+                const queue = new Int32Array(w * h);
+                let head = 0, tail = 0;
+
+                queue[tail++] = startPos;
+                visited[startPos] = 1;
+
+                while (head < tail) {
+                    const pos = queue[head++];
+                    if (state.workingMask[pos] === 0) continue;
+
+                    const idx = pos * 4;
+                    const dr = srcData[idx] - tR;
+                    const dg = srcData[idx + 1] - tG;
+                    const db = srcData[idx + 2] - tB;
+                    const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+
+                    if (dist <= tol + feather) {
+                        if (dist <= tol) {
+                            state.workingMask[pos] = 0;
+                        } else {
+                            const ratio = (dist - tol) / feather;
+                            state.workingMask[pos] = Math.min(state.workingMask[pos], Math.round(ratio * 255));
+                        }
+
+                        const x = pos % w;
+                        const y = (pos - x) / w;
+                        if (x > 0 && !visited[pos - 1]) { visited[pos - 1] = 1; queue[tail++] = pos - 1; }
+                        if (x < w - 1 && !visited[pos + 1]) { visited[pos + 1] = 1; queue[tail++] = pos + 1; }
+                        if (y > 0 && !visited[pos - w]) { visited[pos - w] = 1; queue[tail++] = pos - w; }
+                        if (y < h - 1 && !visited[pos + w]) { visited[pos + w] = 1; queue[tail++] = pos + w; }
+                    }
+                }
+            } else {
+                // Global similar color removal across entire image
+                for (let pos = 0; pos < w * h; pos++) {
+                    if (state.workingMask[pos] === 0) continue;
+                    const idx = pos * 4;
+                    const dr = srcData[idx] - tR;
+                    const dg = srcData[idx + 1] - tG;
+                    const db = srcData[idx + 2] - tB;
+                    const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+
+                    if (dist <= tol) {
+                        state.workingMask[pos] = 0;
+                    } else if (dist <= tol + feather) {
+                        const ratio = (dist - tol) / feather;
+                        state.workingMask[pos] = Math.min(state.workingMask[pos], Math.round(ratio * 255));
+                    }
+                }
+            }
+
+            saveHistoryState();
+            processAndRenderPipeline();
+            showToast('ลบกลุ่มสีพื้นหลังส่วนเกินเรียบร้อย', 'success');
+        }
+
+        // --- Manual Brush Stroke (Erase / Restore directly on workingMask) ---
+        function applyMaskBrushStroke(x1, y1, x2, y2) {
+            const w = state.width;
+            const h = state.height;
+            const radius = state.brushSize / 2;
+            const innerRadius = radius * (1 - state.brushSoftness / 100);
+            const dist = Math.hypot(x2 - x1, y2 - y1);
+            const steps = Math.max(1, Math.ceil(dist / Math.max(1, radius * 0.2)));
+            const isErase = state.tool === 'erase';
+
+            for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                const cx = x1 + (x2 - x1) * t;
+                const cy = y1 + (y2 - y1) * t;
+
+                const minX = Math.max(0, Math.floor(cx - radius));
+                const maxX = Math.min(w - 1, Math.ceil(cx + radius));
+                const minY = Math.max(0, Math.floor(cy - radius));
+                const maxY = Math.min(h - 1, Math.ceil(cy + radius));
+
+                for (let y = minY; y <= maxY; y++) {
+                    const dy = y - cy;
+                    const row = y * w;
+                    for (let x = minX; x <= maxX; x++) {
+                        const dx = x - cx;
+                        const d = Math.hypot(dx, dy);
+                        if (d <= radius) {
+                            let strength = 1;
+                            if (d > innerRadius && radius > innerRadius) {
+                                strength = 1 - (d - innerRadius) / (radius - innerRadius);
+                            }
+                            const pos = row + x;
+                            if (isErase) {
+                                const targetVal = Math.round(state.workingMask[pos] * (1 - strength));
+                                if (targetVal < state.workingMask[pos]) {
+                                    state.workingMask[pos] = targetVal;
+                                }
+                            } else {
+                                const targetVal = Math.round(state.workingMask[pos] + (255 - state.workingMask[pos]) * strength);
+                                if (targetVal > state.workingMask[pos]) {
+                                    state.workingMask[pos] = targetVal;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            processAndRenderPipeline();
+        }
+
+        // --- History Management (Undo / Redo / Reset) ---
+        function saveHistoryState() {
+            if (state.historyIndex < state.history.length - 1) {
+                state.history = state.history.slice(0, state.historyIndex + 1);
+            }
+            if (state.history.length >= 20) {
+                state.history.shift();
+            }
+            state.history.push(new Uint8ClampedArray(state.workingMask));
+            state.historyIndex = state.history.length - 1;
+            updateHistoryButtons();
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btn-undo').disabled = state.historyIndex <= 0;
+            document.getElementById('btn-redo').disabled = state.historyIndex >= state.history.length - 1;
+        }
+
+        document.getElementById('btn-undo').addEventListener('click', () => {
+            if (state.historyIndex > 0) {
+                state.historyIndex--;
+                state.workingMask = new Uint8ClampedArray(state.history[state.historyIndex]);
+                processAndRenderPipeline();
+                updateHistoryButtons();
+            }
+        });
+
+        document.getElementById('btn-redo').addEventListener('click', () => {
+            if (state.historyIndex < state.history.length - 1) {
+                state.historyIndex++;
+                state.workingMask = new Uint8ClampedArray(state.history[state.historyIndex]);
+                processAndRenderPipeline();
+                updateHistoryButtons();
+            }
+        });
+
+        document.getElementById('btn-reset-ai').addEventListener('click', () => {
+            if (!state.aiBaseMask) return;
+            state.workingMask = new Uint8ClampedArray(state.aiBaseMask);
+            saveHistoryState();
+            processAndRenderPipeline();
+            showToast('คืนค่าผลลัพธ์ต้นฉบับจาก AI แล้ว', 'info');
+        });
+
+        // --- UI Bindings: Background Colors ---
+        const swatches = document.querySelectorAll('.bg-swatch');
+        const bgLabel = document.getElementById('current-bg-label');
+        const customColorPicker = document.getElementById('custom-color-picker');
+
+        function setBackground(color, label) {
+            state.bgColor = color;
+            bgLabel.textContent = label;
+            swatches.forEach(btn => {
+                btn.classList.remove('border-brand-500', 'ring-2', 'ring-brand-500/30');
+                if (btn.dataset.bg === color) {
+                    btn.classList.add('border-brand-500', 'ring-2', 'ring-brand-500/30');
+                }
+            });
+            renderComposite();
+        }
+
+        swatches.forEach(btn => {
+            btn.addEventListener('click', () => setBackground(btn.dataset.bg, btn.dataset.label));
+        });
+
+        customColorPicker.addEventListener('input', (e) => {
+            setBackground(e.target.value, e.target.value.toUpperCase());
+        });
+
+        // --- UI Bindings: Edge Refinement Sliders ---
+        const sliderCutoff = document.getElementById('slider-cutoff');
+        const sliderShrink = document.getElementById('slider-shrink');
+        const sliderFeather = document.getElementById('slider-feather');
+        const toggleDecontaminate = document.getElementById('toggle-decontaminate');
+
+        sliderCutoff.addEventListener('input', (e) => {
+            state.cutoff = parseInt(e.target.value, 10);
+            document.getElementById('val-cutoff').textContent = `${state.cutoff}%`;
+            processAndRenderPipeline();
+        });
+
+        sliderShrink.addEventListener('input', (e) => {
+            state.shrink = parseFloat(e.target.value);
+            document.getElementById('val-shrink').textContent = `${state.shrink.toFixed(1)} px`;
+            processAndRenderPipeline();
+        });
+
+        sliderFeather.addEventListener('input', (e) => {
+            state.feather = parseFloat(e.target.value);
+            document.getElementById('val-feather').textContent = `${state.feather.toFixed(1)} px`;
+            processAndRenderPipeline();
+        });
+
+        toggleDecontaminate.addEventListener('change', (e) => {
+            state.decontaminate = e.target.checked;
+            processAndRenderPipeline();
+        });
+
+        document.getElementById('btn-reset-refine').addEventListener('click', () => {
+            state.cutoff = 35;
+            state.shrink = 1.0;
+            state.feather = 1.0;
+            state.decontaminate = true;
+            sliderCutoff.value = 35;
+            sliderShrink.value = 1.0;
+            sliderFeather.value = 1.0;
+            toggleDecontaminate.checked = true;
+            document.getElementById('val-cutoff').textContent = '35%';
+            document.getElementById('val-shrink').textContent = '1.0 px';
+            document.getElementById('val-feather').textContent = '1.0 px';
+            processAndRenderPipeline();
+        });
+
+        // --- UI Bindings: Tools (Pan, Magic Eraser, Brush Erase, Restore) ---
+        const toolBtns = document.querySelectorAll('.tool-btn');
+        const magicSettings = document.getElementById('magic-settings');
+        const brushSettings = document.getElementById('brush-settings');
+
+        toolBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.tool = btn.dataset.tool;
+                toolBtns.forEach(b => {
+                    b.classList.remove('bg-studio-800', 'text-brand-400', 'shadow-sm');
+                    b.classList.add('text-zinc-400');
+                });
+                btn.classList.add('bg-studio-800', 'text-brand-400', 'shadow-sm');
+                btn.classList.remove('text-zinc-400');
+
+                magicSettings.classList.add('hidden');
+                brushSettings.classList.add('hidden');
+                brushCursor.classList.add('hidden');
+
+                if (state.tool === 'pan') {
+                    canvasViewport.style.cursor = 'grab';
+                } else if (state.tool === 'magic') {
+                    magicSettings.classList.remove('hidden');
+                    canvasViewport.style.cursor = 'crosshair';
+                } else {
+                    brushSettings.classList.remove('hidden');
+                    canvasViewport.style.cursor = 'none';
+                }
+            });
+        });
+
+        document.getElementById('magic-tolerance').addEventListener('input', (e) => {
+            state.magicTolerance = parseInt(e.target.value, 10);
+            document.getElementById('magic-tol-val').textContent = state.magicTolerance;
+        });
+
+        document.getElementById('magic-contiguous').addEventListener('change', (e) => {
+            state.magicContiguous = e.target.checked;
+        });
+
+        document.getElementById('brush-size').addEventListener('input', (e) => {
+            state.brushSize = parseInt(e.target.value, 10);
+            document.getElementById('brush-size-val').textContent = `${state.brushSize} px`;
+        });
+
+        document.getElementById('brush-softness').addEventListener('input', (e) => {
+            state.brushSoftness = parseInt(e.target.value, 10);
+            document.getElementById('brush-softness-val').textContent = `${state.brushSoftness}%`;
+        });
+
+        // --- Mask Red Overlay Toggle ---
+        const btnToggleMask = document.getElementById('btn-toggle-mask');
+        btnToggleMask.addEventListener('click', () => {
+            state.showMaskOverlay = !state.showMaskOverlay;
+            if (state.showMaskOverlay) {
+                maskOverlayCanvas.classList.remove('hidden');
+                btnToggleMask.classList.add('border-rose-500', 'bg-rose-500/15', 'text-rose-300');
+                processAndRenderPipeline();
+            } else {
+                maskOverlayCanvas.classList.add('hidden');
+                btnToggleMask.classList.remove('border-rose-500', 'bg-rose-500/15', 'text-rose-300');
+            }
+        });
+
+        // --- Zoom & Pan Controls ---
+        function applyTransform() {
+            transformLayer.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+            zoomLevelText.textContent = `${Math.round(state.zoom * 100)}%`;
+        }
+
+        function resetZoomAndPan() {
+            const vpRect = canvasViewport.getBoundingClientRect();
+            const scaleX = (vpRect.width - 32) / state.width;
+            const scaleY = (vpRect.height - 32) / state.height;
+            state.zoom = Math.min(1, Math.min(scaleX, scaleY));
+            if (state.zoom <= 0) state.zoom = 0.5;
+            state.panX = 0;
+            state.panY = 0;
+            applyTransform();
+        }
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+            state.zoom = Math.min(5, state.zoom + 0.25);
+            applyTransform();
+        });
+
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+            state.zoom = Math.max(0.1, state.zoom - 0.25);
+            applyTransform();
+        });
+
+        document.getElementById('btn-zoom-reset').addEventListener('click', resetZoomAndPan);
+
+        canvasViewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 0.12 : -0.12;
+            state.zoom = Math.min(5, Math.max(0.1, state.zoom + delta));
+            applyTransform();
+        }, { passive: false });
+
+        // --- Unified Pointer Events on Viewport ---
+        function getCanvasCoords(clientX, clientY) {
+            const rect = displayCanvas.getBoundingClientRect();
+            const scaleX = state.width / rect.width;
+            const scaleY = state.height / rect.height;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        canvasViewport.addEventListener('pointerdown', (e) => {
+            if (!state.originalImage) return;
+
+            if (state.tool === 'magic') {
+                const pt = getCanvasCoords(e.clientX, e.clientY);
+                runMagicEraserAt(pt.x, pt.y);
+                return;
+            }
+
+            state.isDragging = true;
+            canvasViewport.setPointerCapture(e.pointerId);
+
+            if (state.tool === 'pan') {
+                state.lastX = e.clientX - state.panX;
+                state.lastY = e.clientY - state.panY;
+                canvasViewport.style.cursor = 'grabbing';
+            } else {
+                const pt = getCanvasCoords(e.clientX, e.clientY);
+                state.lastX = pt.x;
+                state.lastY = pt.y;
+                applyMaskBrushStroke(pt.x, pt.y, pt.x, pt.y);
+            }
+        });
+
+        canvasViewport.addEventListener('pointermove', (e) => {
+            if (state.tool === 'erase' || state.tool === 'restore') {
+                const rect = displayCanvas.getBoundingClientRect();
+                const displayScale = rect.width / state.width;
+                const visualSize = Math.max(6, state.brushSize * displayScale);
+                brushCursor.classList.remove('hidden');
+                brushCursor.style.width = `${visualSize}px`;
+                brushCursor.style.height = `${visualSize}px`;
+                brushCursor.style.left = `${e.clientX}px`;
+                brushCursor.style.top = `${e.clientY}px`;
+            }
+
+            if (!state.isDragging) return;
+
+            if (state.tool === 'pan') {
+                state.panX = e.clientX - state.lastX;
+                state.panY = e.clientY - state.lastY;
+                applyTransform();
+            } else if (state.tool === 'erase' || state.tool === 'restore') {
+                const pt = getCanvasCoords(e.clientX, e.clientY);
+                applyMaskBrushStroke(state.lastX, state.lastY, pt.x, pt.y);
+                state.lastX = pt.x;
+                state.lastY = pt.y;
+            }
+        });
+
+        const endPointer = () => {
+            if (!state.isDragging) return;
+            state.isDragging = false;
+            if (state.tool === 'pan') {
+                canvasViewport.style.cursor = 'grab';
+            } else if (state.tool === 'erase' || state.tool === 'restore') {
+                saveHistoryState();
+            }
+        };
+
+        canvasViewport.addEventListener('pointerup', endPointer);
+        canvasViewport.addEventListener('pointerleave', () => {
+            brushCursor.classList.add('hidden');
+            endPointer();
+        });
+
+        // --- Hold-to-Compare Button ---
+        const btnCompare = document.getElementById('btn-compare');
+        btnCompare.addEventListener('pointerdown', () => originalCanvas.classList.remove('hidden'));
+        btnCompare.addEventListener('pointerup', () => originalCanvas.classList.add('hidden'));
+        btnCompare.addEventListener('pointerleave', () => originalCanvas.classList.add('hidden'));
+
+        // --- Drag & Drop / File Upload ---
+        dropZone.addEventListener('click', () => fileInput.click());
+        btnNewImage.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-brand-500', 'bg-brand-500/10');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-brand-500', 'bg-brand-500/10');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-brand-500', 'bg-brand-500/10');
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        // --- Download High-Resolution PNG ---
+        btnDownload.addEventListener('click', () => {
+            if (!state.originalImage) return;
+            displayCanvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const suffix = state.bgColor === 'transparent' ? 'transparent' : state.bgColor.replace('#', '');
+                a.href = url;
+                a.download = `cutout-pro-${suffix}-${Date.now()}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('ดาวน์โหลดภาพ PNG ความละเอียดสูงเรียบร้อย!', 'success');
+            }, 'image/png', 1.0);
+        });
+
+        window.addEventListener('resize', () => {
+            if (state.originalImage) resetZoomAndPan();
+        });
+    </script>
+</body>
+</html>
